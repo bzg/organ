@@ -172,3 +172,9 @@ Paragraph with an inline footnote[fn:3:This is defined inline].
 [fn:1] First footnote definition.
 
 [fn:2] Second footnote definition.
+
+* Horizontal rules
+
+Paragraph before a rule.
+-----
+Paragraph after a rule.

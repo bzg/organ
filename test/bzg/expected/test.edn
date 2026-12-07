@@ -535,5 +535,20 @@
      :content [{:type :text, :value "Second footnote definition."}],
      :line 174,
      :type :footnote-def}],
+   :type :section}
+  {:level 1,
+   :title [{:type :text, :value "Horizontal rules"}],
+   :path ["Horizontal rules"],
+   :line 176,
+   :blank-lines-before 1,
+   :blank-lines-after-title 1,
+   :children
+   [{:content [{:type :text, :value "Paragraph before a rule."}],
+     :line 178,
+     :type :paragraph}
+    {:line 179, :type :horizontal-rule}
+    {:content [{:type :text, :value "Paragraph after a rule."}],
+     :line 180,
+     :type :paragraph}],
    :type :section}],
  :type :document}

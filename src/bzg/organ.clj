@@ -72,6 +72,8 @@
 ;; pipe is optional), as in Emacs org-element.
 (def ^:private table-pattern #"^\s*\|.*$")
 (def ^:private table-separator-pattern #"^\s*\|-.*$")
+;; As in org-element.el: five dashes or more alone on a line.
+(def ^:private horizontal-rule-pattern #"^\s*-{5,}\s*$")
 (def ^:private generic-block-begin-pattern #"(?i)^\s*#\+BEGIN_(\w+)(?:\s+(.*))?$")
 (def ^:private metadata-pattern #"^\s*#\+(\w+):\s*(.*)$")
 (def ^:private comment-pattern #"^\s*#(?:\s.*|$)")
@@ -411,7 +413,10 @@
           :else :text)
 
         (or (= fc \-) (= fc \+) (Character/isDigit (char fc)))
-        (if (re-matches *list-item-pattern* line) :list-item :text)
+        (cond
+          (re-matches *list-item-pattern* line) :list-item
+          (and (= fc \-) (re-matches horizontal-rule-pattern line)) :horizontal-rule
+          :else :text)
 
         (= fc \\)
         (if (re-matches latex-env-begin-pattern line) :latex-env-begin :text)
@@ -438,7 +443,7 @@
   "Set of line types that break paragraph accumulation."
   #{:blank :headline :list-item :table :block-begin :property-drawer-start
     :drawer-start :comment :fixed-width :footnote-def :html-line :latex-line
-    :latex-env-begin :affiliated :planning :metadata})
+    :latex-env-begin :affiliated :planning :metadata :horizontal-rule})
 
 (defn- unescape-comma
   "Remove the first comma of a comma-escaped line inside a block.
@@ -467,15 +472,17 @@
 
 (def ^:private unwrap-break-current-pattern
   "Union of the line patterns that break unwrapping when the line is the
-   current one: blank, headline, metadata, table, comment, any `:key:` line
-   (subsumes property lines, drawer start/end, :PROPERTIES:/:END:),
-   fixed-width and planning. A single native regex match replaces a dozen
-   predicate calls, which matters under SCI (Babashka) where each call is
-   interpreted. Keep in sync with the individual patterns above."
+   current one: blank, headline, metadata, table, horizontal rule, comment,
+   any `:key:` line (subsumes property lines, drawer start/end,
+   :PROPERTIES:/:END:), fixed-width and planning. A
+   single native regex match replaces a dozen predicate calls, which
+   matters under SCI (Babashka) where each call is interpreted. Keep in
+   sync with the individual patterns above."
   #"(?x)\*+\s.*                # headline (anchored at column 0)
     |\s*
      (?:\#\+\w+(?:\[[^\]]*\])?:.* # metadata, affiliated keyword
        |\|.*                   # table
+       |-{5,}\s*               # horizontal rule
        |\#(?:\s.*)?            # comment
        |:[\w_-]+:.*            # property line, drawer start/end
        |:(?:\ .*)?             # fixed width
@@ -492,6 +499,7 @@
     |\s*
      (?:\#\+\w+(?:\[[^\]]*\])?:.* # metadata, affiliated keyword
        |\|.*                   # table
+       |-{5,}\s*               # horizontal rule
        |\#(?:\s.*)?            # comment
        |:[\w_-]+:.*            # property line, drawer start/end
        |:(?:\ .*)?             # fixed width
@@ -1425,7 +1433,9 @@
     (let [skip?         #(or (str/blank? (:line %))
                              (ignored-keyword-line? (:line %)))
           first-content (first (drop-while skip? body-lines))]
-      (if (and first-content (not (list-item? (:line first-content))))
+      (if (and first-content
+               (not (list-item? (:line first-content)))
+               (not (re-matches horizontal-rule-pattern (:line first-content))))
         [(str/trim (:line first-content))
          (vec (remove #(identical? % first-content) body-lines))]
         ["" body-lines]))
@@ -1529,6 +1539,10 @@
 
         :else
         [(make-node :table :rows rows :has-header has-header :line start-line-num) remaining]))))
+
+(defn- parse-horizontal-rule [indexed-lines]
+  [(make-node :horizontal-rule :line (:num (first indexed-lines)))
+   (rest indexed-lines)])
 
 (defn- parse-block [indexed-lines]
   (let [{:keys [line num]} (first indexed-lines)]
@@ -1755,6 +1769,10 @@
 
         :table
         (let [[rest-lines nodes'] (try-parse-maybe-affiliated parse-table remaining nodes pending-affiliated)]
+          (recur rest-lines nodes' nil 0))
+
+        :horizontal-rule
+        (let [[rest-lines nodes'] (try-parse-maybe-affiliated parse-horizontal-rule remaining nodes pending-affiliated)]
           (recur rest-lines nodes' nil 0))
 
         :block-begin

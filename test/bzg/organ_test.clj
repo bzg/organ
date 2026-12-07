@@ -1559,6 +1559,23 @@
                    (-> (organ/parse-org "#+begin_quote\nx {{{m(a,\nb)}}}\n#+end_quote")
                        :children first :children first :content second :args)])
 
+         ;; --- Five dashes or more alone on a line are a horizontal rule ---
+         (assert= "horizontal rule, between paragraphs and in a list item"
+                  [[:paragraph :horizontal-rule :paragraph :horizontal-rule
+                    :paragraph :list :horizontal-rule :horizontal-rule]
+                   [:horizontal-rule :paragraph]
+                   {:name "r"}]
+                  (let [nodes (:children (organ/parse-org "before\n-----\nafter\n  ----------  \n----\n- a\n  -----\n  b\n-----\n#+name: r\n-----"))]
+                    [(mapv :type nodes)
+                     (mapv :type (-> nodes (nth 5) :items first :children))
+                     (:affiliated (last nodes))]))
+
+         (assert= "horizontal rule below an empty description term"
+                  [nil [:horizontal-rule :paragraph]]
+                  (let [item (-> (organ/parse-org "- term ::\n  -----\n  after")
+                                 :children first :items first)]
+                    [(:definition item) (mapv :type (:children item))]))
+
          ;; --- test.org against its expected AST ---
          (assert-expected-ast)])]
 
