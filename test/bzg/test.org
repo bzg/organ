@@ -173,8 +173,12 @@ Paragraph with an inline footnote[fn:3:This is defined inline].
 
 [fn:2] Second footnote definition.
 
-* Horizontal rules
+* Horizontal rules and table.el tables
 
 Paragraph before a rule.
 -----
 Paragraph after a rule.
+
++-----+-----+
+| one | two |
++-----+-----+

@@ -1576,6 +1576,34 @@
                                  :children first :items first)]
                     [(:definition item) (mapv :type (:children item))]))
 
+         ;; --- A table.el table runs from a full rule to a full rule ---
+         (assert= "table.el table, kept raw"
+                  [[:paragraph :table-el :paragraph :table-el]
+                   "+---+---+\n| a | b |\n+---+---+"
+                   "+--+\n| a|\n+--+"]
+                  (let [nodes (:children (organ/parse-org "before\n+---+---+\n| a | b |\n+---+---+\nafter\n\n  +--+\n  | a|\n  +--+\n"))]
+                    [(mapv :type nodes)
+                     (:content (second nodes))
+                     (:content (last nodes))]))
+
+         (assert= "a rule that does not close is not a table.el table"
+                  [:paragraph :paragraph :table :table-el :paragraph :table
+                   :paragraph :list]
+                  (mapv :type (:children (organ/parse-org "+---+\ntext\n\n+---+\n| a |\n\n+--+\n+--+\n\n+---+\n\n| a |\n+---+\n+ item\n"))))
+
+         (assert= "table.el table in a list item, and with a caption"
+                  [[:table-el :paragraph] [:list :table-el] "c"]
+                  (let [nodes (:children (organ/parse-org "- a\n  +--+\n  |x |\n  +--+\n  end\n#+caption: c\n+--+\n|y |\n+--+"))]
+                    [(mapv :type (-> nodes first :items first :children))
+                     (mapv :type nodes)
+                     (organ/inline-text (-> nodes last :affiliated :caption))]))
+
+         (assert= "table.el table below an empty description term"
+                  [nil [[:table-el "+--+\n|a |\n+--+"]]]
+                  (let [item (-> (organ/parse-org "- term ::\n  +--+\n  |a |\n  +--+")
+                                 :children first :items first)]
+                    [(:definition item) (mapv (juxt :type :content) (:children item))]))
+
          ;; --- test.org against its expected AST ---
          (assert-expected-ast)])]
 

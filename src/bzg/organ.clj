@@ -72,8 +72,11 @@
 ;; pipe is optional), as in Emacs org-element.
 (def ^:private table-pattern #"^\s*\|.*$")
 (def ^:private table-separator-pattern #"^\s*\|-.*$")
-;; As in org-element.el: five dashes or more alone on a line.
+;; As in org-element.el: five dashes or more alone on a line; a table.el
+;; table starts and ends with a full rule, +---+---+.
 (def ^:private horizontal-rule-pattern #"^\s*-{5,}\s*$")
+(def ^:private table-el-rule-pattern #"^\s*\+(?:-+\+)+\s*$")
+(def ^:private table-el-line-pattern #"^\s*[+|].*$")
 (def ^:private generic-block-begin-pattern #"(?i)^\s*#\+BEGIN_(\w+)(?:\s+(.*))?$")
 (def ^:private metadata-pattern #"^\s*#\+(\w+):\s*(.*)$")
 (def ^:private comment-pattern #"^\s*#(?:\s.*|$)")
@@ -416,6 +419,7 @@
         (cond
           (re-matches *list-item-pattern* line) :list-item
           (and (= fc \-) (re-matches horizontal-rule-pattern line)) :horizontal-rule
+          (and (= fc \+) (re-matches table-el-rule-pattern line)) :table-el-rule
           :else :text)
 
         (= fc \\)
@@ -443,7 +447,8 @@
   "Set of line types that break paragraph accumulation."
   #{:blank :headline :list-item :table :block-begin :property-drawer-start
     :drawer-start :comment :fixed-width :footnote-def :html-line :latex-line
-    :latex-env-begin :affiliated :planning :metadata :horizontal-rule})
+    :latex-env-begin :affiliated :planning :metadata :horizontal-rule
+    :table-el-rule})
 
 (defn- unescape-comma
   "Remove the first comma of a comma-escaped line inside a block.
@@ -472,9 +477,9 @@
 
 (def ^:private unwrap-break-current-pattern
   "Union of the line patterns that break unwrapping when the line is the
-   current one: blank, headline, metadata, table, horizontal rule, comment,
-   any `:key:` line (subsumes property lines, drawer start/end,
-   :PROPERTIES:/:END:), fixed-width and planning. A
+   current one: blank, headline, metadata, table (a table.el rule too),
+   horizontal rule, comment, any `:key:` line (subsumes property lines,
+   drawer start/end, :PROPERTIES:/:END:), fixed-width and planning. A
    single native regex match replaces a dozen predicate calls, which
    matters under SCI (Babashka) where each call is interpreted. Keep in
    sync with the individual patterns above."
@@ -482,6 +487,7 @@
     |\s*
      (?:\#\+\w+(?:\[[^\]]*\])?:.* # metadata, affiliated keyword
        |\|.*                   # table
+       |\+(?:-+\+)+\s*         # table.el rule
        |-{5,}\s*               # horizontal rule
        |\#(?:\s.*)?            # comment
        |:[\w_-]+:.*            # property line, drawer start/end
@@ -499,6 +505,7 @@
     |\s*
      (?:\#\+\w+(?:\[[^\]]*\])?:.* # metadata, affiliated keyword
        |\|.*                   # table
+       |\+(?:-+\+)+\s*         # table.el rule
        |-{5,}\s*               # horizontal rule
        |\#(?:\s.*)?            # comment
        |:[\w_-]+:.*            # property line, drawer start/end
@@ -1435,7 +1442,8 @@
           first-content (first (drop-while skip? body-lines))]
       (if (and first-content
                (not (list-item? (:line first-content)))
-               (not (re-matches horizontal-rule-pattern (:line first-content))))
+               (not (re-matches horizontal-rule-pattern (:line first-content)))
+               (not (re-matches table-el-rule-pattern (:line first-content))))
         [(str/trim (:line first-content))
          (vec (remove #(identical? % first-content) body-lines))]
         ["" body-lines]))
@@ -1543,6 +1551,20 @@
 (defn- parse-horizontal-rule [indexed-lines]
   [(make-node :horizontal-rule :line (:num (first indexed-lines)))
    (rest indexed-lines)])
+
+(defn- parse-table-el
+  "Parse a table.el table: the lines starting with + or |, from a full
+   rule to a full rule. Like Org, keep it as a raw string (indentation
+   removed) and return nil for anything else, a lone rule included."
+  [indexed-lines]
+  (let [[table rest-lines] (split-with #(re-matches table-el-line-pattern (:line %))
+                                       indexed-lines)]
+    (when (and (next table)
+               (re-matches table-el-rule-pattern (:line (last table))))
+      [(make-node :table-el
+                  :content (str/join "\n" (map #(str/trim (:line %)) table))
+                  :line (:num (first table)))
+       rest-lines])))
 
 (defn- parse-block [indexed-lines]
   (let [{:keys [line num]} (first indexed-lines)]
@@ -1774,6 +1796,13 @@
         :horizontal-rule
         (let [[rest-lines nodes'] (try-parse-maybe-affiliated parse-horizontal-rule remaining nodes pending-affiliated)]
           (recur rest-lines nodes' nil 0))
+
+        ;; Not a table.el table after all (Org wants a closing rule): the
+        ;; rule starts a paragraph.
+        :table-el-rule
+        (let [[node rest-lines] (or (parse-table-el remaining)
+                                    (parse-paragraph-forced remaining))]
+          (recur rest-lines (conj nodes (attach-affiliated node pending-affiliated)) nil 0))
 
         :block-begin
         (let [[rest-lines nodes'] (try-parse-maybe-affiliated parse-block remaining nodes pending-affiliated)]

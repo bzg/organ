@@ -537,8 +537,9 @@
      :type :footnote-def}],
    :type :section}
   {:level 1,
-   :title [{:type :text, :value "Horizontal rules"}],
-   :path ["Horizontal rules"],
+   :title
+   [{:type :text, :value "Horizontal rules and table.el tables"}],
+   :path ["Horizontal rules and table.el tables"],
    :line 176,
    :blank-lines-before 1,
    :blank-lines-after-title 1,
@@ -549,6 +550,9 @@
     {:line 179, :type :horizontal-rule}
     {:content [{:type :text, :value "Paragraph after a rule."}],
      :line 180,
-     :type :paragraph}],
+     :type :paragraph}
+    {:content "+-----+-----+\n| one | two |\n+-----+-----+",
+     :line 182,
+     :type :table-el}],
    :type :section}],
  :type :document}
