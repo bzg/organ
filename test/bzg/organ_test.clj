@@ -1604,6 +1604,32 @@
                                  :children first :items first)]
                     [(:definition item) (mapv (juxt :type :content) (:children item))]))
 
+         ;; --- [ ], [X] and [-] after the bullet and the counter ---
+         (assert= "checkbox of a list item"
+                  [[:on nil nil "done"] [:off nil nil "to do"]
+                   [:trans nil nil "partly"] [nil nil nil "[x] lower case"]
+                   [:on nil nil nil] [nil nil nil "[X]text"]
+                   [:on 3 nil "three"] [:on nil "term" "def"]
+                   [:on nil nil "blanks"] [:off nil nil "next line"]
+                   [:on nil nil "[X] two"]]
+                  (mapv #(let [i (-> (organ/parse-org %) :children first :items first)]
+                           [(:checkbox i) (:counter i) (organ/inline-text (:term i))
+                            (organ/inline-text (or (:content i) (:definition i)))])
+                        ["- [X] done" "- [ ] to do" "- [-] partly"
+                         "- [x] lower case" "- [X]" "- [X]text"
+                         "1. [@3] [X] three" "- [X] term :: def"
+                         "-  [X]   blanks" "- [ ]  \n  next line"
+                         "- [X] [X] two"]))
+
+         ;; --- Org reads the checkbox on the bullet line only ---
+         (assert= "no checkbox from the line below a bare bullet"
+                  [[nil nil "[X] foo"] [nil 3 "[X] foo"] [:on nil "foo"]]
+                  (mapv #(let [i (-> (organ/parse-org %) :children first :items first)]
+                           [(:checkbox i) (:counter i)
+                            (organ/inline-text (or (:content i)
+                                                   (-> i :children first :content)))])
+                        ["-\n  [X] foo" "1. [@3]\n   [X] foo" "- [X]\n  foo"]))
+
          ;; --- test.org against its expected AST ---
          (assert-expected-ast)])]
 

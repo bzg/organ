@@ -554,5 +554,41 @@
     {:content "+-----+-----+\n| one | two |\n+-----+-----+",
      :line 182,
      :type :table-el}],
+   :type :section}
+  {:level 1,
+   :title [{:type :text, :value "Checkboxes"}],
+   :path ["Checkboxes"],
+   :line 186,
+   :blank-lines-before 1,
+   :blank-lines-after-title 1,
+   :children
+   [{:items
+     [{:checkbox :on,
+       :content [{:type :text, :value "Checked item"}],
+       :line 188,
+       :type :list-item}
+      {:checkbox :off,
+       :content [{:type :text, :value "Unchecked item"}],
+       :line 189,
+       :type :list-item}
+      {:checkbox :trans,
+       :content [{:type :text, :value "Partly checked item"}],
+       :children
+       [{:items
+         [{:counter 4,
+           :checkbox :on,
+           :content [{:type :text, :value "Counter then checkbox"}],
+           :line 191,
+           :type :list-item}],
+         :ordered true,
+         :description false,
+         :line 191,
+         :type :list}],
+       :line 190,
+       :type :list-item}],
+     :ordered false,
+     :description false,
+     :line 188,
+     :type :list}],
    :type :section}],
  :type :document}

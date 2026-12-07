@@ -517,6 +517,19 @@
      )?                        # empty alternative: blank line
    ")
 
+(def ^:private bare-item-pattern
+  "A bullet alone on its line, or followed by a counter-set cookie only."
+  #"\s*(?:[-+*]|(?:\d+|[A-Za-z])[.)])(?:\s+\[@(?:start:)?(?:\d+|[A-Za-z])\])?\s*")
+(def ^:private checkbox-line-pattern #"\s*\[[ X-]\](?:\s.*)?")
+
+(defn- checkbox-below-bullet?
+  "True when next-line, starting with what looks like a checkbox, follows
+   a bare bullet: joined to it, its text would be read as the checkbox of
+   the item, which Org only reads on the bullet line."
+  [current-line next-line]
+  (and (some? (re-matches checkbox-line-pattern next-line))
+       (some? (re-matches bare-item-pattern current-line))))
+
 (defn- hard-break? [current-line next-line]
   (or (some? (re-matches unwrap-break-current-pattern current-line))
       (some? (re-matches unwrap-break-next-pattern next-line))
@@ -1098,6 +1111,7 @@
                                    drawer-end-pattern)))]
                 (recur (conj result (done current)) rest-lines end bullets)
                 (if (or (nil? next-line) (hard-break? line next-line)
+                        (and li? (checkbox-below-bullet? line next-line))
                         ;; Not a continuation line: it is not indented past
                         ;; the bullet of the item it follows
                         (and bullets
@@ -1425,6 +1439,17 @@
      rest]
     [nil content]))
 
+(def ^:private checkbox-pattern #"^\[([ X-])\](?:\s+(.*))?$")
+
+(defn- split-checkbox
+  "Split an item's leading checkbox ([ ], [X], [-]) from its content,
+   returning [checkbox content], the checkbox as :off, :on or :trans. As
+   in Org, blanks or the end of the line follow the box."
+  [content]
+  (if-let [[_ box rest] (re-matches checkbox-pattern content)]
+    [(case box " " :off "X" :on "-" :trans) (or rest "")]
+    [nil content]))
+
 (defn- list-item-match
   "Parse a list item line, returning [indent marker content] or nil."
   [line]
@@ -1454,6 +1479,7 @@
    after the bullet), reading its body from more. Returns [item remaining]."
   [content more indent ordered? num]
   (let [[counter content]  (if ordered? (split-counter content) [nil content])
+        [checkbox content] (split-checkbox content)
         desc-item          (parse-description-item content)
         [body-lines rest-after-body] (collect-list-item-body more indent)
         [definition body]  (if desc-item
@@ -1462,6 +1488,7 @@
         children           (if (seq body) (first (parse-content body)) [])]
     [(make-node :list-item
                 :counter counter
+                :checkbox checkbox
                 :term (when desc-item (parse-inline (:term desc-item)))
                 :definition (when desc-item (parse-inline definition))
                 :content (when-not desc-item (parse-inline content))
