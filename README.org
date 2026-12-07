@@ -38,8 +38,10 @@ Keywords from your Emacs configuration extend it with =:todo-keywords=:
 The effective set is the document's =:todo-keywords=; =parse-todo-keywords=
 reads the directive set from raw Org text.
 
-A list item starting with a checkbox carries =:checkbox= (=:off= for =[ ]=,
-=:on= for =[X]=, =:trans= for =[-]=) and the box is left out of its content.
+A headline marked with =COMMENT= (=* TODO COMMENT Title=) gives a section
+with =:commented true=; the word is left out of =:title= and =:path=. A list
+item starting with a checkbox carries =:checkbox= (=:off= for =[ ]=, =:on= for
+=[X]=, =:trans= for =[-]=) and the box is left out of its content.
 
 Ordered lists ignore the number written in a bullet, as in Org. An item
 starting with =[@5]= or =[@start:5]= carries =:counter 5=, for

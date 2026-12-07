@@ -555,12 +555,9 @@
      :line 182,
      :type :table-el}],
    :type :section}
-  {:level 1,
-   :title [{:type :text, :value "Checkboxes"}],
-   :path ["Checkboxes"],
-   :line 186,
+  {:path ["Commented headline"],
+   :tags ["tag"],
    :blank-lines-before 1,
-   :blank-lines-after-title 1,
    :children
    [{:items
      [{:checkbox :on,
@@ -590,5 +587,12 @@
      :description false,
      :line 188,
      :type :list}],
-   :type :section}],
+   :type :section,
+   :commented true,
+   :blank-lines-after-title 1,
+   :title [{:type :text, :value "Commented headline"}],
+   :level 1,
+   :line 186,
+   :priority "B",
+   :todo :TODO}],
  :type :document}

@@ -183,7 +183,7 @@ Paragraph after a rule.
 | one | two |
 +-----+-----+
 
-* Checkboxes
+* TODO [#B] COMMENT Commented headline                                 :tag:
 
 - [X] Checked item
 - [ ] Unchecked item

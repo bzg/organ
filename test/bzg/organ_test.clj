@@ -1604,6 +1604,25 @@
                                  :children first :items first)]
                     [(:definition item) (mapv (juxt :type :content) (:children item))]))
 
+         ;; --- COMMENT after the keyword and the priority, as in Org ---
+         (assert= "COMMENT in a headline"
+                  [[true "Title" :TODO "A" ["tag"] ["Title"]]
+                   [true nil nil nil nil [""]]
+                   [true nil nil nil ["tag"] [""]]
+                   [true "TODO x" nil nil nil ["TODO x"]]
+                   [true nil :TODO nil nil [""]]
+                   [nil "COMMENTS x" nil nil nil ["COMMENTS x"]]
+                   [nil "comment x" nil nil nil ["comment x"]]
+                   [nil "COMMENT\tx" nil nil nil ["COMMENT\tx"]]
+                   [nil "Title COMMENT" nil nil nil ["Title COMMENT"]]]
+                  (mapv #(let [h (first (:children (organ/parse-org %)))]
+                           [(:commented h) (organ/inline-text (:title h))
+                            (:todo h) (:priority h) (:tags h) (:path h)])
+                        ["* TODO [#A] COMMENT Title :tag:" "* COMMENT"
+                         "* COMMENT :tag:" "* COMMENT TODO x" "* TODO COMMENT"
+                         "* COMMENTS x" "* comment x" "* COMMENT\tx"
+                         "* Title COMMENT"]))
+
          ;; --- [ ], [X] and [-] after the bullet and the counter ---
          (assert= "checkbox of a list item"
                   [[:on nil nil "done"] [:off nil nil "to do"]

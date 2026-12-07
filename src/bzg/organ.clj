@@ -183,7 +183,9 @@
 (defn- headline-pattern-for
   "Full headline regex recognising the given {:todo [...] :done [...]}
    keywords (falls back to the default set when both are empty). The
-   keyword and the priority may end the line (\"* TODO\": no title). The
+   keyword and the priority may end the line (\"* TODO\": no title).
+   COMMENT comes after them, followed by a space or the end of the line
+   (looked ahead: tags may follow it at once), as in Org. The
    possessive quantifiers keep the regex from giving back what it took as
    a keyword, a priority or blanks so as to read a lone :tag: as tags: tags
    come after a title, as in Org. Tags are made of letters and digits of
@@ -195,7 +197,7 @@
     (re-pattern
      (str "^(\\*+)\\s++(?:("
           (str/join "|" (map #(java.util.regex.Pattern/quote %) kws))
-          ")(?:\\s++|$))?+(?:\\[#([A-Z])\\](?:\\s++|$))?+(.*?)(?:\\s+(:[:\\p{L}\\p{N}_@#%]+:))?\\s*$"))))
+          ")(?:\\s++|$))?+(?:\\[#([A-Z])\\](?:\\s++|$))?+(?:(COMMENT)(?= |$))?+(.*?)(?:\\s+(:[:\\p{L}\\p{N}_@#%]+:))?\\s*$"))))
 
 (def ^:private ^:dynamic *headline-full-pattern*
   (headline-pattern-for default-todo-keywords))
@@ -1231,11 +1233,12 @@
 
 ;; Parsing Functions
 (defn- parse-headline [line]
-  (when-let [[_ stars todo priority title tags] (re-matches *headline-full-pattern* line)]
+  (when-let [[_ stars todo priority comment title tags] (re-matches *headline-full-pattern* line)]
     {:level (count stars)
      :title (str/trim title)
      :todo (when todo (keyword todo))
      :priority priority
+     :commented (some? comment)
      :tags (when tags
              (->> (str/split (str/replace tags #"^:|:$" "") #":")
                   (filter seq)
@@ -1875,7 +1878,7 @@
        [sections remaining blanks-before]
        (if-let [headline-data (when-not (closes-section? line parent-level)
                                 (parse-headline line))]
-         (let [{:keys [level title todo priority tags]} headline-data]
+         (let [{:keys [level title todo priority commented tags]} headline-data]
            (if (and parent-level (<= level parent-level))
              ;; Return to parent level - pass back the blanks-before count
              ;; so parent can assign it to the next sibling
@@ -1906,6 +1909,7 @@
                                           :title (parse-inline title)
                                           :todo todo
                                           :priority priority
+                                          :commented (when commented true)
                                           :tags tags
                                           :planning planning
                                           :properties properties
@@ -2104,9 +2108,10 @@
     (let [title-nodes (or (:title node) [])
           todo-node (when (:todo node) {:type :text :value (str (name (:todo node)) " ")})
           priority-node (when (:priority node) {:type :text :value (str "[#" (:priority node) "] ")})
+          comment-node (when (:commented node) {:type :text :value "COMMENT "})
           tags-node (when (seq (:tags node)) {:type :text :value (str " :" (str/join ":" (:tags node)) ":")})
           bold-node {:type :bold :children title-nodes}
-          content (filterv some? [todo-node priority-node bold-node tags-node])
+          content (filterv some? [todo-node priority-node comment-node bold-node tags-node])
           title-para (make-node :paragraph :content content
                                 :blank-lines-before (:blank-lines-before node))
           children (mapcat #(flatten-deep-sections-expand % level-limit-inclusive) (:children node))]
